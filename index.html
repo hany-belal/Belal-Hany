@@ -57,6 +57,61 @@ if(!db.meta || !db.meta.e7470ResearchSeedV1){
  db.meta={...(db.meta||{}),e7470ResearchSeedV1:true};
  localStorage.setItem(DBKEY,JSON.stringify(db));
 }
+// Research-backed cross-model catalog seed v2. Only identical OEM part numbers are linked as shared fits.
+if(!db.meta || !db.meta.compatibilitySeedV2){
+ const sourceByModel={
+  hp840g3:'https://laptoppartfinder.com/models/hp-elitebook-840-g3/',
+  hp840g4:'https://laptoppartfinder.com/models/hp-elitebook-840-g4/',
+  hp840g5:'https://laptoppartfinder.com/models/hp-elitebook-840-g5/',
+  hp840g6:'https://laptoppartfinder.com/models/hp-elitebook-840-g6/',
+  t480:'https://laptoppartfinder.com/models/lenovo-thinkpad-t480/',
+  t490:'https://laptoppartfinder.com/models/lenovo-thinkpad-t490/'
+ };
+ const records=[
+  ['HP','EliteBook 840 G3','821161-001','A','HP OEM service guide/parts data; display back cover.'],
+  ['HP','EliteBook 840 G3','821180-001','A','Alternative display back cover variant; confirm original configuration.'],
+  ['HP','EliteBook 840 G3','839527-001','A','Alternative display back cover variant; confirm original configuration.'],
+  ['HP','EliteBook 840 G3','821160-001','B','Display bezel.'],
+  ['HP','EliteBook 840 G3','821183-001','B','Alternative display bezel variant.'],
+  ['HP','EliteBook 840 G3','821173-001','C','Top cover/palmrest.'],
+  ['HP','EliteBook 840 G3','821191-001','C','Alternative top cover/palmrest variant.'],
+  ['HP','EliteBook 840 G3','821162-001','D','Bottom/base cover.'],
+  ['HP','EliteBook 840 G3','821181-001','D','Alternative bottom/base cover variant.'],
+  ['HP','EliteBook 840 G4','821161-001','A','HP PartSurfer listed LCD back cover with antenna.'],
+  ['HP','EliteBook 840 G4','821160-001','B','HP PartSurfer listed display bezel.'],
+  ['HP','EliteBook 840 G4','821173-001','C','HP PartSurfer listed top cover/palmrest.'],
+  ['HP','EliteBook 840 G4','903979-001','C','Top cover variant for privacy display; configuration-specific.'],
+  ['HP','EliteBook 840 G4','821162-001','D','HP PartSurfer listed bottom/base cover.'],
+  ['HP','EliteBook 840 G5','L15501-001','A','HP OEM parts list display back cover; confirm exact panel/camera variant.'],
+  ['HP','EliteBook 840 G5','L15502-001','A','HP OEM parts list alternative display back cover.'],
+  ['HP','EliteBook 840 G5','L15505-001','B','HP OEM parts list display bezel.'],
+  ['HP','EliteBook 840 G5','L15506-001','B','HP OEM parts list alternative display bezel.'],
+  ['HP','EliteBook 840 G5','L15507-001','B','Bezel variant for IR camera; configuration-specific.'],
+  ['HP','EliteBook 840 G5','L18310-001','C','HP OEM parts list top cover/palmrest.'],
+  ['HP','EliteBook 840 G5','L14371-001','D','HP OEM parts list bottom cover.'],
+  ['HP','EliteBook 840 G6','L62729-001','A','HP PartSurfer listed LCD back cover 14-inch.'],
+  ['HP','EliteBook 840 G6','L62746-001','C','HP PartSurfer listed top cover/palmrest 14-inch.'],
+  ['HP','EliteBook 840 G6','L62728-001','D','HP PartSurfer listed base enclosure.'],
+  ['Lenovo','ThinkPad T480','01AX954','A','Lenovo Parts Lookup documented LCD rear cover; verify machine type and camera configuration.'],
+  ['Lenovo','ThinkPad T480','01YR489','A','Lenovo Parts Lookup documented B-cover without camera.'],
+  ['Lenovo','ThinkPad T480','01YR485','D','Lenovo Parts Lookup documented base cover assembly.'],
+  ['Lenovo','ThinkPad T490','02HK965','A','Lenovo Parts Lookup documented B-cover with camera shutter.'],
+  ['Lenovo','ThinkPad T490','02HK966','A','Lenovo Parts Lookup documented B-cover with dummy shutter.'],
+  ['Lenovo','ThinkPad T490','02HK957','C','Lenovo Parts Lookup documented palmrest variant.'],
+  ['Lenovo','ThinkPad T490','02HK958','C','Lenovo Parts Lookup documented alternate palmrest variant.'],
+  ['Lenovo','ThinkPad T490','5M10Y56580','D','Lenovo Parts Lookup documented D-cover.'],
+  ['Lenovo','ThinkPad T490','5M10Y56581','D','D-cover variant with SIM opening for L860; configuration-specific.']
+ ];
+ for(const [brand,model,pn,type,note] of records){
+  const m=db.models.find(x=>x.brand.toLowerCase()===brand.toLowerCase() && x.model.toLowerCase()===model.toLowerCase());
+  if(!m) continue;
+  if(db.parts.some(p=>p.modelId===m.id && p.pn.toLowerCase()===pn.toLowerCase() && p.type===type)) continue;
+  const key=model==='EliteBook 840 G3'?'hp840g3':model==='EliteBook 840 G4'?'hp840g4':model==='EliteBook 840 G5'?'hp840g5':model==='EliteBook 840 G6'?'hp840g6':model==='ThinkPad T480'?'t480':'t490';
+  db.parts.push({id:id(),pn,type,modelId:m.id,verification:'verified',source:sourceByModel[key]+' — OEM-documented replacement part; not bench-tested. '+note});
+ }
+ db.meta={...(db.meta||{}),compatibilitySeedV2:true};
+ localStorage.setItem(DBKEY,JSON.stringify(db));
+}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const name=m=>m.brand+' '+m.model;
 function save(){localStorage.setItem(DBKEY,JSON.stringify(db));render()}
 function showTab(which,btn){['catalog','newmodel','newpart','backup'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==which));document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');fillModels()}
