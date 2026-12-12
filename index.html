@@ -136,73 +136,89 @@ function doSearch(){
  searchRemoteCatalog(raw,++remoteSearchToken);
 }
 function retryRemoteSearch(){const q=document.getElementById('query').value.trim();if(q)searchRemoteCatalog(q,++remoteSearchToken)}
+function queryVariants(raw){
+ const q=String(raw||'').trim(), low=q.toLowerCase(), out=[];
+ const add=v=>{v=String(v||'').trim().replace(/\\s+/g,' ');if(v&&!out.some(x=>x.toLowerCase()===v.toLowerCase()))out.push(v)};
+ add(q);
+ const brandMap=[[/لينوفو|لينوفو/i,'Lenovo'],[/ديل/i,'Dell'],[/اتش\\s*بي|إتش\\s*بي|hp/i,'HP'],[/ايسر|أيسر/i,'Acer'],[/اسوس|أسوس|asus/i,'ASUS'],[/سامسونج/i,'Samsung'],[/مايكروسوفت/i,'Microsoft'],[/جيتاك/i,'Getac'],[/ام اس اي|إم إس آي/i,'MSI']];
+ let latin=q;for(const [re,v] of brandMap)if(re.test(latin)){latin=latin.replace(re,' ').trim();add(v+' '+latin);add(v+' '+latin.replace(/([a-z])\\s+(\\d)/ig,'$1$2'));}
+ const compact=q.replace(/\\s+/g,'');add(compact);
+ if(/\\bE\\s*470\\b/i.test(q)||/e470/i.test(q)){add('Lenovo ThinkPad E470');add('ThinkPad E470');add('Lenovo E470');}
+ if(/\\bT\\s*480\\b/i.test(q)||/t480/i.test(q)){add('Lenovo ThinkPad T480');add('ThinkPad T480');}
+ return out.slice(0,4);
+}
+async function apiGet(path){
+ const r=await fetch(LPF_API+path+(path.includes('?')?'&':'?')+'client=miftah',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw new Error('HTTP '+r.status);
+ return r.json();
+}
 async function searchRemoteCatalog(query,token){
  const box=document.getElementById('remoteResults');if(!box)return;
  try{
-  let response=null,lastError=null;
-  for(let attempt=0;attempt<3;attempt++){
-   try{
-    if(attempt>0){if(token!==remoteSearchToken)return;box.innerHTML='<h2>كتالوج التوافق الخارجي</h2><p class="small">الاتصال اتأخر؛ إعادة المحاولة '+attempt+' من 2…</p>';await new Promise(resolve=>setTimeout(resolve,1200*attempt));}
-    response=await fetch(LPF_API+'/search?q='+encodeURIComponent(query)+'&limit=15',{cache:'no-store',signal:AbortSignal.timeout(12000)});
-    if(response.ok)break;
-    lastError=new Error('HTTP '+response.status);
-    if(![429,500,502,503,504].includes(response.status))throw lastError;
-   }catch(err){lastError=err;if(attempt===2)throw err;}
+  const variants=queryVariants(query);let data=null,usedQuery=query,lastError=null;
+  for(let i=0;i<variants.length;i++){
+   if(token!==remoteSearchToken)return;
+   if(i>0){box.innerHTML='<h2>كتالوج التوافق الخارجي</h2><p class="small">البحث بالاسم البديل: '+esc(variants[i])+'…</p>';await new Promise(r=>setTimeout(r,1150));}
+   try{data=await apiGet('/search?q='+encodeURIComponent(variants[i])+'&limit=20');usedQuery=variants[i];
+    const ms=Array.isArray(data.models)?data.models:[],ps=Array.isArray(data.parts)?data.parts:[];
+    if(ms.length||ps.length)break;
+   }catch(e){lastError=e;}
   }
-  if(!response||!response.ok)throw lastError||new Error('Network error');
-  const data=await response.json();if(token!==remoteSearchToken)return;
-  const models=Array.isArray(data.models)?data.models:[];
-  const parts=Array.isArray(data.parts)?data.parts:[];
-  let html='<h2>كتالوج Laptop Part Finder</h2><p class="small">المصدر الخارجي يوثق أرقام القطع والموديلات التي وردت في مصادره. النتائج غير المتاحة في المصدر لا تعني عدم التوافق.</p>';
+  if(token!==remoteSearchToken)return;
+  if(!data)throw lastError||new Error('No response');
+  const models=Array.isArray(data.models)?data.models:[],parts=Array.isArray(data.parts)?data.parts:[];
+  let html='<h2>كتالوج Laptop Part Finder</h2><p class="small">عبارة البحث المستخدمة: '+esc(usedQuery)+'. النتائج من سجلات موثقة بالمصدر؛ عدم ظهور سجل لا يعني عدم التوافق.</p>';
   if(models.length){
    html+='<h3>موديلات مطابقة</h3>';
-   html+=models.map(m=>{const slug=String(m.slug||'');if(!/^[a-z0-9-]+$/.test(slug))return '';return '<div class="item"><div><b>'+esc(m.name||m.model||slug)+'</b><div class="small">'+esc(m.brand||m.manufacturer||'')+' · '+Number(m.fit_count||0)+' سجل توافق موثق</div></div><button onclick="loadExternalModel(\''+slug+'\')">عرض توافق A/B/C/D</button></div>'}).join('');
+   html+=models.map(m=>{const slug=String(m.slug||'');if(!/^[a-z0-9-]+$/.test(slug))return '';return '<div class="item"><div><b>'+esc(m.name||m.model||slug)+'</b><div class="small">'+esc(m.brand||m.manufacturer||'')+' · '+Number(m.fit_count||0)+' سجل توافق</div></div><button onclick="loadExternalModel(\''+slug+'\')">عرض توافق A/B/C/D</button></div>'}).join('');
   }
-  if(parts.length){
-   html+='<h3>أرقام قطع مطابقة</h3>'+parts.slice(0,10).map(p=>'<div class="part" style="margin:8px 0"><b>'+esc(p.part_number||p.name||'قطعة')+'</b><div class="small">'+esc(p.type||'')+' · '+esc(p.name||'')+'</div>'+(p.url?'<a href="'+esc(p.url)+'" target="_blank" rel="noopener">المصدر والتفاصيل</a>':'')+'</div>').join('');
-  }
-  if(!models.length&&!parts.length)html+='<p class="small">المصدر الخارجي لم يرجع موديلات أو قطع موثقة لهذا البحث. جرّب كتابة اسم الشركة مع الموديل أو جزءًا أكبر من الاسم.</p>';
-  box.innerHTML=html+'<p class="small">المصدر: <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">Laptop Part Finder</a>. بيانات التوافق تعتمد على توثيق المصدر وليست اختبار تركيب فعلي.</p>';
- }catch(err){if(token!==remoteSearchToken)return;const msg=String(err&&err.message||err||'Network error');box.innerHTML='<h2>كتالوج التوافق الخارجي</h2><p class="warn">الاتصال بالمصدر الخارجي فشل بعد 3 محاولات. ده عطل اتصال مؤقت أو حجب من الشبكة، ومش معناه إن الموديل ملوش قطع متوافقة.</p><p class="small">تفاصيل التشخيص: '+esc(msg)+'</p><p><button onclick="retryRemoteSearch()">إعادة المحاولة</button> <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">فتح الكتالوج الأصلي</a></p><p class="small">المصدر: Laptop Part Finder</p>'}
+  if(parts.length)html+='<h3>أرقام قطع مطابقة</h3>'+parts.slice(0,10).map(p=>'<div class="part" style="margin:8px 0"><b>'+esc(p.part_number||p.name||'قطعة')+'</b><div class="small">'+esc(p.type||'')+' · '+esc(p.name||'')+'</div>'+(p.url||p.source_url?'<a href="'+esc(p.url||p.source_url)+'" target="_blank" rel="noopener">المصدر والتفاصيل</a>':'')+'</div>').join('');
+  if(!models.length&&!parts.length)html+='<div class="notice">الكتالوج لم يجد توافقات موثقة لهذا النص. جرّب اسم الشركة مع الموديل، لكن مش مطلوب منك تعدّل الموقع لكل موديل؛ البحث بيجرّب صيغ أسماء بديلة تلقائيًا.</div>';
+  box.innerHTML=html+'<p class="small">المصدر: <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">Laptop Part Finder</a>. البيانات توثيقية وليست اختبار تركيب فعلي.</p>';
+ }catch(err){if(token!==remoteSearchToken)return;box.innerHTML='<h2>تعذر الاتصال بكتالوج التوافق</h2><p class="warn">فشل الاتصال بالمصدر الخارجي. ده عطل اتصال، مش دليل إن الموديل غير موجود.</p><p class="small">التشخيص: '+esc(String(err&&err.message||err||'Network error'))+'</p><p><button onclick="retryRemoteSearch()">إعادة المحاولة</button> <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">فتح الكتالوج الأصلي</a></p>'}
 }
 async function loadExternalModel(slug){
  if(!/^[a-z0-9-]+$/.test(slug))return;
  const token=++remoteModelToken,box=document.getElementById('remoteResults');if(!box)return;
- box.innerHTML='<h2>تحميل توافق '+esc(slug)+'</h2><p class="small">جاري جلب أرقام القطع والموديلات المشتركة من المصدر…</p>';
+ box.innerHTML='<h2>تحميل توافق '+esc(slug)+'</h2><p class="small">جاري جلب أرقام القطع والموديلات المشتركة…</p>';
  try{
-  const response=await fetch(LPF_API+'/models/'+encodeURIComponent(slug));
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();if(token!==remoteModelToken)return;
+  const data=await apiGet('/models/'+encodeURIComponent(slug));if(token!==remoteModelToken)return;
   const model=data.model||data,parts=Array.isArray(data.parts)?data.parts:[];
   const modelName=model.name||model.model_name||slug;
-  const groups=[
-   {type:'A',title:'A — ظهر الشاشة',match:p=>/display back cover/i.test(String(p.type||p.name||''))},
-   {type:'B',title:'B — فريم الشاشة',match:p=>/display bezel|display trim/i.test(String(p.type||p.name||''))},
-   {type:'C',title:'C — وش الكيبورد / Palmrest',match:p=>/palmrest|top cover/i.test(String(p.type||p.name||''))},
-   {type:'D',title:'D — الغطاء السفلي',match:p=>/bottom cover|base enclosure|base cover/i.test(String(p.type||p.name||''))}
-  ];
-  let html='<h2>'+esc(modelName)+'</h2><p class="small">الموديلات البديلة أدناه مبنية على نفس رقم القطعة كما سجّله المصدر، مع عرض قيود النسخة عند توفرها.</p>'+(Number(model.fit_count||data.fit_count||0)===0?'<div class="notice">الكتالوج الخارجي يعرف هذا الموديل، لكنه لا يحتوي حاليًا على سجلات توافق موثقة لقطعه. ده نقص في تغطية البيانات، مش دليل إن مفيش قطع مشتركة.</div>':'');
-  for(const g of groups){
-   const arr=parts.filter(g.match);
+  const classify=p=>{
+   const t=String(p.type||'')+' '+String(p.name||'')+' '+String(p.display_name||'');
+   if(/display back cover|lcd back cover|lcd cover|display cover|rear lid|screen lid|display lid/i.test(t))return 'A';
+   if(/display bezel|lcd bezel|bezel|display trim|screen frame/i.test(t))return 'B';
+   if(/palm ?rest|top cover|keyboard cover|upper case|upper case assembly/i.test(t))return 'C';
+   if(/bottom cover|base enclosure|base cover|bottom base|lower case/i.test(t))return 'D';
+   return '';
+  };
+  let html='<h2>'+esc(modelName)+'</h2><p class="small">الموديلات البديلة مبنية على نفس رقم القطعة كما سجّله المصدر، مع قيود النسخة ومصدر القطعة إن توفرا.</p>'+(Number(model.fit_count||data.fit_count||0)===0?'<div class="notice">الكتالوج لا يملك سجلات توافق موثقة لهذا الموديل حاليًا؛ هذا نقص تغطية وليس دليلًا على عدم التوافق.</div>':'');
+  let requests=0;
+  for(const g of [{type:'A',title:'A — ظهر الشاشة'},{type:'B',title:'B — فريم الشاشة'},{type:'C',title:'C — وش الكيبورد / Palmrest'},{type:'D',title:'D — الغطاء السفلي'}]){
+   const arr=parts.filter(p=>classify(p)===g.type);
    html+='<div class="part" style="margin:12px 0"><h3>'+g.title+'</h3>';
-   if(!arr.length){html+='<p class="small">لا توجد بيانات موثقة لهذا النوع من القطع في المصدر لهذا الموديل.</p></div>';continue}
-   const selected=arr.slice(0,12);
-   const fitResults=await Promise.all(selected.map(async p=>{
-    try{const pr=await fetch(LPF_API+'/parts/'+encodeURIComponent(p.part_number));if(!pr.ok)return {p,fits:[]};const d=await pr.json();return {p,fits:Array.isArray(d.fits)?d.fits:(Array.isArray(d.part?.fits)?d.part.fits:[]),part:d.part||d};}
-    catch(e){return {p,fits:[]}}
-   }));
-   if(token!==remoteModelToken)return;
-   html+=fitResults.map(({p,fits,part})=>{
-    const pn=p.part_number||p.name||'رقم غير متاح';
-    const unique=new Map();
+   if(!arr.length){html+='<p class="small">لا توجد بيانات موثقة لهذا النوع في المصدر لهذا الموديل.</p></div>';continue;}
+   const selected=arr.filter(p=>p.part_number).slice(0,3),fitResults=[];
+   for(const p of selected){
+    if(requests>0)await new Promise(r=>setTimeout(r,1150));
+    requests++;
+    try{const d=await apiGet('/parts/'+encodeURIComponent(p.part_number));fitResults.push({p,fits:Array.isArray(d.fits)?d.fits:(Array.isArray(d.part?.fits)?d.part.fits:[]),part:d.part||d});}
+    catch(e){fitResults.push({p,fits:[],part:null,error:String(e.message||e)});}
+    if(token!==remoteModelToken)return;
+   }
+   html+=fitResults.map(({p,fits,part,error})=>{
+    const pn=p.part_number||p.name||'رقم غير متاح',unique=new Map();
     fits.forEach(f=>{const fname=f.model_name||f.model?.name||f.model||f.name||'';const fslug=f.model?.slug||f.slug||'';if(fname&&String(fname).toLowerCase()!==String(modelName).toLowerCase()&&String(fslug)!==slug)unique.set(String(fname),f)});
     const other=[...unique.values()];
-    return '<div class="part" style="margin:8px 0"><b>'+esc(pn)+'</b> — '+esc(p.name||p.type||'')+'<div class="small">'+esc(p.constraints||p.notes||part?.constraints||'')+'</div>'+(p.source_url?'<div class="small"><a href="'+esc(p.source_url)+'" target="_blank" rel="noopener">مصدر القطعة</a></div>':'')+'<p><b>الموديلات الأخرى المسجلة لنفس الرقم:</b><br>'+(other.length?other.map(f=>{const fname=f.model_name||f.model?.name||f.model||f.name;return '<span class="tag">'+esc(fname)+'</span>'+(f.constraints?'<div class="small">'+esc(f.constraints)+'</div>':'')}).join(' '):'<span class="small">المصدر لا يسجل موديلات أخرى لنفس الرقم؛ ده لا يثبت عدم التوافق خارج البيانات المتاحة.</span>')+'</p></div>';
+    return '<div class="part" style="margin:8px 0"><b>'+esc(pn)+'</b> — '+esc(p.name||p.type||'')+'<div class="small">'+esc(p.constraints||p.notes||part?.constraints||'')+'</div>'+((p.source_url||p.url||part?.source_url||part?.url)?'<div class="small"><a href="'+esc(p.source_url||p.url||part?.source_url||part?.url)+'" target="_blank" rel="noopener">مصدر القطعة</a></div>':'')+'<p><b>الموديلات الأخرى المسجلة لنفس الرقم:</b><br>'+(other.length?other.map(f=>'<span class="tag">'+esc(f.model_name||f.model?.name||f.model||f.name)+'</span>'+(f.constraints?'<div class="small">'+esc(f.constraints)+'</div>':'')).join(' '):'<span class="small">'+(error?'تعذر تحميل سجل التوافق لهذه القطعة ('+esc(error)+').':'المصدر لا يسجل موديلات أخرى لنفس الرقم؛ هذا لا يثبت عدم التوافق خارج البيانات المتاحة.')+'</span>')+'</p></div>';
    }).join('');
    html+='</div>';
   }
-  box.innerHTML=html+'<p class="small">مصدر البيانات: <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">Laptop Part Finder</a>. بيانات المصدر توثيقية وليست اختبار تركيب فعلي.</p>';
- }catch(err){if(token!==remoteModelToken)return;box.innerHTML='<h2>تعذر تحميل الموديل</h2><p class="warn">المصدر الخارجي لم يستجب الآن. جرّب البحث مرة أخرى.</p>'}
+  if(!parts.length)html+='<div class="notice">المصدر لم يرجع أرقام قطع لهذا الموديل. جرّب البحث بالاسم الكامل أو افتح صفحة الموديل في المصدر.</div>';
+  html+='<p class="small">مصدر البيانات: <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">Laptop Part Finder</a>. البيانات توثيقية وليست اختبار تركيب فعلي.</p>';
+  box.innerHTML=html;
+ }catch(err){if(token!==remoteModelToken)return;box.innerHTML='<h2>تعذر تحميل الموديل</h2><p class="warn">المصدر الخارجي لم يستجب أو لم يجد صفحة الموديل.</p><p class="small">التشخيص: '+esc(String(err&&err.message||err||'Network error'))+'</p><p><button onclick="loadExternalModel(\''+slug+'\')">إعادة المحاولة</button></p>'}
 }
 function samePart(p){let linked=db.parts.filter(x=>x.pn.toLowerCase()===p.pn.toLowerCase()&&x.type===p.type);if(linked.length<2)return '<p class="small">لا توجد موديلات أخرى مرتبطة بنفس رقم القطعة في قاعدة البيانات حتى الآن.</p>';return '<p><b>موديلات مرتبطة بنفس رقم القطعة:</b><br>'+linked.map(x=>{let m=db.models.find(y=>y.id===x.modelId);return esc(m?name(m):'غير معروف')+' '+(x.verification==='verified'?'✓':'⚠')}).join('، ')+'</p>'}
 function exportDb(){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.href=u;a.download='miftah-laptop-parts.json';a.click();URL.revokeObjectURL(u);document.getElementById('backupmsg').textContent='تم تنزيل نسخة البيانات.'}
