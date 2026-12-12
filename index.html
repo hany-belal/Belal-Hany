@@ -13,6 +13,7 @@
 <section class="panel"><h2>مهم قبل تركيب أي قطعة</h2><div class="notice">الموقع حاليًا لا يحتوي على قاعدة بيانات عالمية جاهزة. سجلات التوافق لا تُنشأ بالتخمين؛ نحتاج رقم القطعة أو مصدر فني موثوق. تشابه أسماء الموديلات وحده لا يثبت أن القطعة تركب.</div></section></main><footer>مِفْتاح — نسخة أولية قابلة للتطوير · بياناتك المحلية لا تُرفع إلى خادم في هذه النسخة.</footer>
 <script>
 const DBKEY='miftah-parts-db-v1';const labels={A:'ظهر الشاشة (LCD Back Cover)',B:'فريم الشاشة (Bezel)',C:'وش الكيبورد / مسند اليد (Palmrest)',D:'الغطاء السفلي (Bottom Cover)'};let db;try{db=JSON.parse(localStorage.getItem(DBKEY))}catch(e){}if(!db||!Array.isArray(db.models)||!Array.isArray(db.parts))db={models:[],parts:[]};
+const id=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
 if(db.models.length===0&&db.parts.length===0){
 const starterModels=[
 ['Dell','Latitude E5440'],['Dell','Latitude E5450'],['Dell','Latitude E5470'],['Dell','Latitude E5480'],['Dell','Latitude E5490'],['Dell','Latitude E5550'],['Dell','Latitude E5570'],['Dell','Latitude E5580'],['Dell','Latitude E5590'],['Dell','Latitude E7240'],['Dell','Latitude E7250'],['Dell','Latitude E7270'],['Dell','Latitude E7280'],['Dell','Latitude E7290'],['Dell','Latitude E7440'],['Dell','Latitude E7450'],['Dell','Latitude E7470'],['Dell','Latitude E7480'],['Dell','Latitude 5490'],['Dell','Latitude 5400'],['Dell','Latitude 5410'],['Dell','Latitude 7490'],['Dell','Latitude 7400'],['Dell','Latitude 7410'],['Dell','Latitude 7420'],['Dell','Latitude 5480'],['Dell','Latitude 5401'],['Dell','Latitude 5500'],['Dell','Latitude 5510'],['Dell','Latitude 5520'],
@@ -22,7 +23,7 @@ const starterModels=[
 db.models=starterModels.map(([brand,model])=>({id:id(),brand,model,family:model,notes:'موديل ضمن الكتالوج الأولي؛ توافق القطع لم يُسجّل بعد.'}));
 localStorage.setItem(DBKEY,JSON.stringify(db));
 }
-const id=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const name=m=>m.brand+' '+m.model;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const name=m=>m.brand+' '+m.model;
 function save(){localStorage.setItem(DBKEY,JSON.stringify(db));render()}
 function showTab(which,btn){['catalog','newmodel','newpart','backup'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==which));document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');fillModels()}
 function fillModels(){document.getElementById('pmodel').innerHTML=db.models.map(m=>'<option value="'+m.id+'">'+esc(name(m))+'</option>').join('')}
