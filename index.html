@@ -140,10 +140,10 @@ function queryVariants(raw){
  const q=String(raw||'').trim(), low=q.toLowerCase(), out=[];
  const add=v=>{v=String(v||'').trim().replace(/\\s+/g,' ');if(v&&!out.some(x=>x.toLowerCase()===v.toLowerCase()))out.push(v)};
  add(q);
- const brandMap=[[/لينوفو|لينوفو/i,'Lenovo'],[/ديل/i,'Dell'],[/اتش\\s*بي|إتش\\s*بي|hp/i,'HP'],[/ايسر|أيسر/i,'Acer'],[/اسوس|أسوس|asus/i,'ASUS'],[/سامسونج/i,'Samsung'],[/مايكروسوفت/i,'Microsoft'],[/جيتاك/i,'Getac'],[/ام اس اي|إم إس آي/i,'MSI']];
+ const brandMap=[[/لينوفو|لينوفر|لينوفا/i,'Lenovo'],[/ديل/i,'Dell'],[/اتش\\s*بي|إتش\\s*بي|hp/i,'HP'],[/ايسر|أيسر/i,'Acer'],[/اسوس|أسوس|asus/i,'ASUS'],[/سامسونج/i,'Samsung'],[/مايكروسوفت/i,'Microsoft'],[/جيتاك/i,'Getac'],[/ام اس اي|إم إس آي/i,'MSI']];
  let latin=q;for(const [re,v] of brandMap)if(re.test(latin)){latin=latin.replace(re,' ').trim();add(v+' '+latin);add(v+' '+latin.replace(/([a-z])\\s+(\\d)/ig,'$1$2'));}
  const compact=q.replace(/\\s+/g,'');add(compact);
- if(/\\bE\\s*470\\b/i.test(q)||/e470/i.test(q)){add('Lenovo ThinkPad E470');add('ThinkPad E470');add('Lenovo E470');}
+ if(/\\bE\\s*470\\b/i.test(q)||/e470/i.test(q)||/الا\\s*470/i.test(q)||/إي\\s*470/i.test(q)||/اي\\s*470/i.test(q)){add('Lenovo ThinkPad E470');add('ThinkPad E470');add('Lenovo E470');}
  if(/\\bT\\s*480\\b/i.test(q)||/t480/i.test(q)){add('Lenovo ThinkPad T480');add('ThinkPad T480');}
  return out.slice(0,4);
 }
