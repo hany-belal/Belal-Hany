@@ -10,7 +10,7 @@
 <div id="newmodel" class="hidden"><h2>إضافة موديل لابتوب</h2><div class="formgrid"><div><label>الشركة</label><input id="brand" placeholder="Dell / HP / Lenovo"></div><div><label>اسم الموديل</label><input id="model" placeholder="Latitude E7470"></div><div><label>عائلة/رقم الموديل (اختياري)</label><input id="family" placeholder="E7470"></div></div><label>ملاحظات النسخة (اختياري)</label><input id="notes" placeholder="لمس / مقاس الشاشة / جيل الجهاز"><p><button onclick="addModel()">حفظ الموديل</button></p></div>
 <div id="newpart" class="hidden"><h2>إضافة قطعة وربطها بموديل</h2><div class="formgrid"><div><label>رقم القطعة الأصلي</label><input id="pn" placeholder="Part Number"></div><div><label>نوع القطعة</label><select id="ptype"><option value="A">A — ظهر الشاشة</option><option value="B">B — فريم الشاشة</option><option value="C">C — وش الكيبورد / Palmrest</option><option value="D">D — الغطاء السفلي</option></select></div><div><label>الموديل</label><select id="pmodel"></select></div><div><label>حالة البيانات</label><select id="verification"><option value="unverified">غير متحقق</option><option value="verified">تم التحقق من المصدر</option></select></div></div><label>مصدر التحقق أو الملاحظات</label><input id="source" placeholder="رابط كتالوج، صورة ملصق، أو ملاحظة فني"><p><button onclick="addPart()">حفظ القطعة</button></p></div>
 <div id="backup" class="hidden"><h2>نسخ احتياطي</h2><p class="muted">البيانات محفوظة في المتصفح الحالي. صدّر ملف JSON لنقلها إلى جهاز آخر.</p><button onclick="exportDb()">تصدير JSON</button> <label class="filebtn">استيراد JSON <input type="file" accept=".json,application/json" onchange="importDb(event)" style="display:none"></label><p id="backupmsg" class="small"></p><button class="secondary" onclick="seedExample()">إضافة أمثلة توضيحية</button></div></section>
-<section class="panel"><h2>مهم قبل تركيب أي قطعة</h2><div class="notice">الموقع حاليًا لا يحتوي على قاعدة بيانات عالمية جاهزة. سجلات التوافق لا تُنشأ بالتخمين؛ نحتاج رقم القطعة أو مصدر فني موثوق. تشابه أسماء الموديلات وحده لا يثبت أن القطعة تركب.</div></section></main><footer>مِفْتاح — نسخة أولية قابلة للتطوير · بياناتك المحلية لا تُرفع إلى خادم في هذه النسخة.</footer>
+<section class="panel"><h2>مهم قبل تركيب أي قطعة</h2><div class="notice">تمت إضافة سجلات بحث موثقة مبدئيًا لـ Dell Latitude E7470 من Parts-People مع روابط المصادر وملاحظات اختلاف النسخ. أرقام A وB هنا تخص نسخ شاشة محددة (لمس/بدون لمس)، وC يختلف حسب تخطيط الكيبورد والـ Smart Card. لم نضف الغطاء السفلي الكامل D لأن المصادر التي ظهرت لم تحسم رقم القطعة بدقة. توافق موديلات أخرى لا يُعرض إلا عند وجود مصدر صريح لنفس رقم القطعة.</div></section></main><footer>مِفْتاح — نسخة أولية قابلة للتطوير · بياناتك المحلية لا تُرفع إلى خادم في هذه النسخة.</footer>
 <script>
 const DBKEY='miftah-parts-db-v1';const labels={A:'ظهر الشاشة (LCD Back Cover)',B:'فريم الشاشة (Bezel)',C:'وش الكيبورد / مسند اليد (Palmrest)',D:'الغطاء السفلي (Bottom Cover)'};let db;try{db=JSON.parse(localStorage.getItem(DBKEY))}catch(e){}if(!db||!Array.isArray(db.models)||!Array.isArray(db.parts))db={models:[],parts:[]};
 const id=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
@@ -22,6 +22,40 @@ const starterModels=[
 ];
 db.models=starterModels.map(([brand,model])=>({id:id(),brand,model,family:model,notes:'موديل ضمن الكتالوج الأولي؛ توافق القطع لم يُسجّل بعد.'}));
 localStorage.setItem(DBKEY,JSON.stringify(db));
+}
+// Import researched E7470 part records once, including for visitors who already have the starter catalog saved.
+if(!db.meta || !db.meta.e7470ResearchSeedV1){
+ const target=db.models.find(m=>m.brand.toLowerCase()==='dell' && m.model.toLowerCase()==='latitude e7470');
+ if(target){
+  const srcPP='https://www.parts-people.com/index.php?action=item&id=';
+  const researched=[
+   ['HF58X','A','verified','Non-touch display only; LCD back cover/lid.','21388'],
+   ['FVX0Y','A','verified','Non-touch display only; LCD back cover/lid.','22103'],
+   ['919HM','A','verified','Non-touch display only; LCD back cover/lid.','23201'],
+   ['PMFVJ','A','verified','Non-touch display only; LCD back cover/lid.','30773'],
+   ['CM8DD','A','verified','Non-touch display only; LCD back cover/lid.','22097'],
+   ['KRC74','A','verified','Touchscreen display only; not compatible with non-touch.','23384'],
+   ['K38P4','A','verified','Touchscreen display only; not compatible with non-touch.','23756'],
+   ['TJMHF','B','verified','Bezel for non-touchscreen only; not compatible with touchscreen.','21435'],
+   ['6KCGF','C','verified','Palmrest/touchpad assembly for single-pointing keyboard; no smart-card reader.',''],
+   ['811N9','C','verified','Palmrest/touchpad assembly for dual-pointing keyboard with fingerprint reader and smart-card reader.','25626'],
+   ['9MMK9','C','verified','EMEA dual-pointing palmrest with smart-card reader; not for US-English keyboard layout.','25803'],
+   ['9VXX8','C','verified','Dual-pointing palmrest without smart-card reader.','22078'],
+   ['DC7TT','C','verified','EMEA dual-pointing palmrest without smart-card reader; confirm keyboard layout.',''],
+   ['35M37','C','verified','EMEA single-pointing palmrest; confirm keyboard layout and smart-card configuration.','24793'],
+   ['NXHW1','C','verified','EMEA single-pointing palmrest; confirm keyboard layout and smart-card configuration.','24796'],
+   ['VFNMG','C','verified','EMEA dual-pointing palmrest with fingerprint-reader cutout; confirm configuration.','26730'],
+   ['FNP7D','C','verified','EMEA dual-pointing palmrest; confirm keyboard layout.','24188'],
+   ['09Y17','C','verified','Dual-pointing palmrest with fingerprint reader and smart-card reader.','21998']
+  ];
+  for(const [pn,type,verification,notes,item] of researched){
+   if(!db.parts.some(p=>p.modelId===target.id && p.pn.toLowerCase()===pn.toLowerCase() && p.type===type)){
+    db.parts.push({id:id(),pn,type,modelId:target.id,verification,source:(item?srcPP+item:'https://www.parts-people.com/index.php?action=category&id=140&refine=palmrest&subid=603')+' — '+notes});
+   }
+  }
+ }
+ db.meta={...(db.meta||{}),e7470ResearchSeedV1:true};
+ localStorage.setItem(DBKEY,JSON.stringify(db));
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const name=m=>m.brand+' '+m.model;
 function save(){localStorage.setItem(DBKEY,JSON.stringify(db));render()}
