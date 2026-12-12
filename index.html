@@ -135,6 +135,7 @@ function doSearch(){
  out.innerHTML+='<div id="remoteResults" class="panel"><h2>بحث موسّع في كتالوج توافق القطع</h2><p class="small">جاري البحث في Laptop Part Finder عن موديلات وأرقام قطع وموديلات بديلة موثقة…</p></div>';
  searchRemoteCatalog(raw,++remoteSearchToken);
 }
+function retryRemoteSearch(){const q=document.getElementById('query').value.trim();if(q)searchRemoteCatalog(q,++remoteSearchToken)}
 async function searchRemoteCatalog(query,token){
  const box=document.getElementById('remoteResults');if(!box)return;
  try{
@@ -162,7 +163,7 @@ async function searchRemoteCatalog(query,token){
   }
   if(!models.length&&!parts.length)html+='<p class="small">المصدر الخارجي لم يرجع موديلات أو قطع موثقة لهذا البحث. جرّب كتابة اسم الشركة مع الموديل أو جزءًا أكبر من الاسم.</p>';
   box.innerHTML=html+'<p class="small">المصدر: <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">Laptop Part Finder</a>. بيانات التوافق تعتمد على توثيق المصدر وليست اختبار تركيب فعلي.</p>';
- }catch(err){if(token!==remoteSearchToken)return;const msg=String(err&&err.message||err||'Network error');box.innerHTML='<h2>كتالوج التوافق الخارجي</h2><p class="warn">الاتصال بالمصدر الخارجي فشل بعد 3 محاولات. ده عطل اتصال مؤقت أو حجب من الشبكة، ومش معناه إن الموديل ملوش قطع متوافقة.</p><p class="small">تفاصيل التشخيص: '+esc(msg)+'</p><p><button onclick="searchRemoteCatalog('+JSON.stringify(query).replace(/</g,'\\u003c')+','+token+')">إعادة المحاولة</button> <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">فتح الكتالوج الأصلي</a></p><p class="small">المصدر: Laptop Part Finder</p>'}
+ }catch(err){if(token!==remoteSearchToken)return;const msg=String(err&&err.message||err||'Network error');box.innerHTML='<h2>كتالوج التوافق الخارجي</h2><p class="warn">الاتصال بالمصدر الخارجي فشل بعد 3 محاولات. ده عطل اتصال مؤقت أو حجب من الشبكة، ومش معناه إن الموديل ملوش قطع متوافقة.</p><p class="small">تفاصيل التشخيص: '+esc(msg)+'</p><p><button onclick="retryRemoteSearch()">إعادة المحاولة</button> <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">فتح الكتالوج الأصلي</a></p><p class="small">المصدر: Laptop Part Finder</p>'}
 }
 async function loadExternalModel(slug){
  if(!/^[a-z0-9-]+$/.test(slug))return;
