@@ -125,6 +125,7 @@ const LPF_API='https://laptoppartfinder.com/api';
 function doSearch(){
  const raw=document.getElementById('query').value.trim(),q=raw.toLowerCase(),out=document.getElementById('results');
  if(!q){out.innerHTML='';remoteSearchToken++;remoteModelToken++;return}
+ remoteModelToken++;
  const ms=db.models.filter(m=>(name(m)+' '+m.family+' '+m.notes).toLowerCase().includes(q));
  const ps=db.parts.filter(p=>{let m=db.models.find(x=>x.id===p.modelId);return(p.pn+' '+p.type+' '+p.source+' '+(m?name(m):'')).toLowerCase().includes(q)});
  let h='<h2 style="margin-top:18px">نتائج قاعدة البيانات المحلية</h2>';
