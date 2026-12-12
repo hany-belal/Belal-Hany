@@ -129,7 +129,7 @@ function doSearch(){
  const ms=db.models.filter(m=>(name(m)+' '+m.family+' '+m.notes).toLowerCase().includes(q));
  const ps=db.parts.filter(p=>{let m=db.models.find(x=>x.id===p.modelId);return(p.pn+' '+p.type+' '+p.source+' '+(m?name(m):'')).toLowerCase().includes(q)});
  let h='<h2 style="margin-top:18px">نتائج قاعدة البيانات المحلية</h2>';
- ms.forEach(m=>{let mine=db.parts.filter(p=>p.modelId===m.id);h+='<div class="part" style="margin:10px 0"><h2>'+esc(name(m))+'</h2>'+Object.keys(labels).map(t=>{let group=mine.filter(p=>p.type===t);return '<p><span class="tag">'+t+' — '+labels[t]+'</span><br>'+(group.length?group.map(p=>esc(p.pn)+' '+(p.verification==='verified'?'<span class="good">✓ مصدر مسجل</span>':'<span class="warn">⚠ غير متحقق</span>')+'<div class="small">المصدر: '+esc(p.source||'غير مسجل')+'</div>'+samePart(p)).join('<hr>'):'<span class="small">لا توجد بيانات محلية مسجلة</span>')+'</p>'}).join('')+'</div>'});
+ ms.forEach(m=>{let mine=db.parts.filter(p=>p.modelId===m.id);const extSlug=(m.brand+' '+m.model).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const remoteBtn=mine.length?'':'<p><button class="secondary" onclick="loadExternalModel(\''+extSlug+'\')">فحص الكتالوج الخارجي لهذا الموديل</button></p>';h+='<div class="part" style="margin:10px 0"><h2>'+esc(name(m))+'</h2>'+remoteBtn+Object.keys(labels).map(t=>{let group=mine.filter(p=>p.type===t);return '<p><span class="tag">'+t+' — '+labels[t]+'</span><br>'+(group.length?group.map(p=>esc(p.pn)+' '+(p.verification==='verified'?'<span class="good">✓ مصدر مسجل</span>':'<span class="warn">⚠ غير متحقق</span>')+'<div class="small">المصدر: '+esc(p.source||'غير مسجل')+'</div>'+samePart(p)).join('<hr>'):'<span class="small">لا توجد بيانات محلية مسجلة</span>')+'</p>'}).join('')+'</div>'});
  ps.forEach(p=>{let m=db.models.find(x=>x.id===p.modelId);h+='<div class="part" style="margin:10px 0"><span class="letter">'+p.type+'</span> <b>'+esc(labels[p.type])+'</b><p>رقم القطعة: '+esc(p.pn)+'<br>الموديل: '+esc(m?name(m):'غير معروف')+'</p>'+samePart(p)+'</div>'});
  out.innerHTML=(ms.length||ps.length)?h:'<p class="small">مفيش نتائج في البيانات المحلية. هنبحث كمان في كتالوج خارجي موثق بالأسفل.</p>';
  out.innerHTML+='<div id="remoteResults" class="panel"><h2>بحث موسّع في كتالوج توافق القطع</h2><p class="small">جاري البحث في Laptop Part Finder عن موديلات وأرقام قطع وموديلات بديلة موثقة…</p></div>';
@@ -171,7 +171,7 @@ async function loadExternalModel(slug){
    {type:'C',title:'C — وش الكيبورد / Palmrest',match:p=>/palmrest|top cover/i.test(String(p.type||p.name||''))},
    {type:'D',title:'D — الغطاء السفلي',match:p=>/bottom cover|base enclosure|base cover/i.test(String(p.type||p.name||''))}
   ];
-  let html='<h2>'+esc(modelName)+'</h2><p class="small">الموديلات البديلة أدناه مبنية على نفس رقم القطعة كما سجّله المصدر، مع عرض قيود النسخة عند توفرها.</p>';
+  let html='<h2>'+esc(modelName)+'</h2><p class="small">الموديلات البديلة أدناه مبنية على نفس رقم القطعة كما سجّله المصدر، مع عرض قيود النسخة عند توفرها.</p>'+(Number(model.fit_count||data.fit_count||0)===0?'<div class="notice">الكتالوج الخارجي يعرف هذا الموديل، لكنه لا يحتوي حاليًا على سجلات توافق موثقة لقطعه. ده نقص في تغطية البيانات، مش دليل إن مفيش قطع مشتركة.</div>':'');
   for(const g of groups){
    const arr=parts.filter(g.match);
    html+='<div class="part" style="margin:12px 0"><h3>'+g.title+'</h3>';
