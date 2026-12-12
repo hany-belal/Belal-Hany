@@ -138,8 +138,17 @@ function doSearch(){
 async function searchRemoteCatalog(query,token){
  const box=document.getElementById('remoteResults');if(!box)return;
  try{
-  const response=await fetch(LPF_API+'/search?q='+encodeURIComponent(query)+'&limit=15');
-  if(!response.ok)throw new Error('HTTP '+response.status);
+  let response=null,lastError=null;
+  for(let attempt=0;attempt<3;attempt++){
+   try{
+    if(attempt>0){if(token!==remoteSearchToken)return;box.innerHTML='<h2>كتالوج التوافق الخارجي</h2><p class="small">الاتصال اتأخر؛ إعادة المحاولة '+attempt+' من 2…</p>';await new Promise(resolve=>setTimeout(resolve,1200*attempt));}
+    response=await fetch(LPF_API+'/search?q='+encodeURIComponent(query)+'&limit=15',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+    if(response.ok)break;
+    lastError=new Error('HTTP '+response.status);
+    if(![429,500,502,503,504].includes(response.status))throw lastError;
+   }catch(err){lastError=err;if(attempt===2)throw err;}
+  }
+  if(!response||!response.ok)throw lastError||new Error('Network error');
   const data=await response.json();if(token!==remoteSearchToken)return;
   const models=Array.isArray(data.models)?data.models:[];
   const parts=Array.isArray(data.parts)?data.parts:[];
@@ -153,7 +162,7 @@ async function searchRemoteCatalog(query,token){
   }
   if(!models.length&&!parts.length)html+='<p class="small">المصدر الخارجي لم يرجع موديلات أو قطع موثقة لهذا البحث. جرّب كتابة اسم الشركة مع الموديل أو جزءًا أكبر من الاسم.</p>';
   box.innerHTML=html+'<p class="small">المصدر: <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">Laptop Part Finder</a>. بيانات التوافق تعتمد على توثيق المصدر وليست اختبار تركيب فعلي.</p>';
- }catch(err){if(token!==remoteSearchToken)return;box.innerHTML='<h2>كتالوج التوافق الخارجي</h2><p class="warn">تعذر الاتصال بالمصدر الخارجي الآن. قاعدة البيانات المحلية ما زالت متاحة. جرّب بعد قليل.</p><p class="small">المصدر: <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">Laptop Part Finder</a></p>'}
+ }catch(err){if(token!==remoteSearchToken)return;const msg=String(err&&err.message||err||'Network error');box.innerHTML='<h2>كتالوج التوافق الخارجي</h2><p class="warn">الاتصال بالمصدر الخارجي فشل بعد 3 محاولات. ده عطل اتصال مؤقت أو حجب من الشبكة، ومش معناه إن الموديل ملوش قطع متوافقة.</p><p class="small">تفاصيل التشخيص: '+esc(msg)+'</p><p><button onclick="searchRemoteCatalog('+JSON.stringify(query).replace(/</g,'\\u003c')+','+token+')">إعادة المحاولة</button> <a href="https://laptoppartfinder.com" target="_blank" rel="noopener">فتح الكتالوج الأصلي</a></p><p class="small">المصدر: Laptop Part Finder</p>'}
 }
 async function loadExternalModel(slug){
  if(!/^[a-z0-9-]+$/.test(slug))return;
